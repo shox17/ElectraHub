@@ -1,0 +1,166 @@
+import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model, Types } from 'mongoose';
+
+import { MemberService } from '../member/member.service';
+import { ProductService } from '../product/product.service';
+import { BoardArticleService } from '../board-article/board-article.service';
+
+import { CommentInput, CommentsInquiry } from '../../libs/dto/comment/comment.input';
+import { CommentUpdate } from '../../libs/dto/comment/comment.update';
+import { Comments, Comment } from '../../libs/dto/comment/comment';
+
+import { Direction, Message } from '../../libs/enums/common.enum';
+import { CommentGroup, CommentStatus } from '../../libs/enums/comment.enum';
+
+import { lookupMember } from '../../libs/config';
+import { T } from '../../libs/types/common';
+
+@Injectable()
+export class CommentService {
+	constructor(
+		@InjectModel('Comment') private readonly commentModel: Model<Comment>,
+		private readonly memberService: MemberService,
+		private readonly productService: ProductService,
+		private readonly boardArticleService: BoardArticleService,
+	) {}
+
+	/* =========================
+      CREATE
+    ========================= */
+
+	async createComment(memberId: Types.ObjectId, input: CommentInput): Promise<Comment> {
+		try {
+			input.memberId = memberId;
+
+			const created = await this.commentModel.create(input);
+
+			// stats (+1)
+			await this.bumpCommentCounter(input.commentGroup, input.commentRefId, +1);
+
+			return created as Comment;
+		} catch (err: any) {
+			throw new BadRequestException(Message.CREATE_FAILED);
+		}
+	}
+
+	/* =========================
+      UPDATE (OWNER)
+    ========================= */
+
+	async updateComment(memberId: Types.ObjectId, input: CommentUpdate): Promise<Comment> {
+		const updated = await this.commentModel
+			.findOneAndUpdate(
+				{
+					_id: input._id,
+					memberId,
+					commentStatus: CommentStatus.ACTIVE,
+				},
+				{ $set: input },
+				{ new: true },
+			)
+			.exec();
+
+		if (!updated) throw new NotFoundException(Message.UPDATE_FAILED);
+		return updated as Comment;
+	}
+
+	/* =========================
+      LIST (PUBLIC, OPTIONAL AUTH)
+    ========================= */
+
+	async getComments(memberId: Types.ObjectId | null, input: CommentsInquiry): Promise<Comments> {
+		const { page, limit } = input;
+		const { commentRefId, commentGroup, parentId } = input.search;
+
+		const match: T = {
+			commentRefId,
+			commentGroup,
+			commentStatus: CommentStatus.ACTIVE,
+		};
+
+		// thread support: top-level vs replies
+		if (parentId) {
+			match.parentId = parentId;
+		} else {
+			// if you store parentId in DB only for replies, top-level comments have no parentId
+			match.parentId = { $exists: false };
+		}
+
+		const sortDirection = input?.direction === Direction.DESC ? -1 : 1;
+		const sortField = input?.sort ?? 'createdAt';
+		const sort: T = { [sortField]: sortDirection };
+
+		const result = await this.commentModel
+			.aggregate([
+				{ $match: match },
+				{ $sort: sort },
+				{
+					$facet: {
+						list: [{ $skip: (page - 1) * limit }, { $limit: limit }, lookupMember, { $unwind: '$memberData' }],
+						metaCounter: [{ $count: 'total' }],
+					},
+				},
+			])
+			.exec();
+
+		if (!result?.[0]) throw new NotFoundException(Message.NO_DATA_FOUND);
+		return result[0] as Comments;
+	}
+
+	/* =========================
+      ADMIN: HARD REMOVE
+      - optional: decrement stats only if comment was ACTIVE
+    ========================= */
+
+	async removeCommentByAdmin(commentId: Types.ObjectId): Promise<Comment> {
+		// find first so we know which counter to decrement
+		const existing = await this.commentModel.findById(commentId).lean().exec();
+		if (!existing) throw new NotFoundException(Message.NO_DATA_FOUND);
+
+		const removed = await this.commentModel.findByIdAndDelete(commentId).exec();
+		if (!removed) throw new InternalServerErrorException(Message.REMOVE_FAILED);
+
+		// decrement stats only if it was ACTIVE
+		if (existing.commentStatus === CommentStatus.ACTIVE) {
+			await this.bumpCommentCounter(existing.commentGroup, existing.commentRefId, -1);
+		}
+
+		return removed as Comment;
+	}
+
+	/* =========================
+      INTERNAL: COUNTER EDITOR
+    ========================= */
+
+	private async bumpCommentCounter(group: CommentGroup, refId: Types.ObjectId, modifier: number): Promise<void> {
+		switch (group) {
+			case CommentGroup.PRODUCT:
+				await this.productService.productStatsEditor({
+					_id: refId,
+					targetKey: 'productComments',
+					modifier,
+				});
+				return;
+
+			case CommentGroup.ARTICLE:
+				await this.boardArticleService.boardArticleStatsEditor({
+					_id: refId,
+					targetKey: 'articleComments',
+					modifier,
+				});
+				return;
+
+			case CommentGroup.MEMBER:
+				await this.memberService.memberStatsEditor({
+					_id: refId,
+					targetKey: 'memberComments',
+					modifier,
+				});
+				return;
+
+			default:
+				throw new InternalServerErrorException(Message.SOMETHING_WENT_WRONG);
+		}
+	}
+}

@@ -1,0 +1,42 @@
+import { Field, InputType, Int } from '@nestjs/graphql';
+import { IsNotEmpty, IsOptional, Min } from 'class-validator';
+import { Types } from 'mongoose';
+
+@InputType()
+export class FollowInput {
+	@IsNotEmpty()
+	@Field(() => String)
+	followingId: Types.ObjectId; // target to follow
+	// followerId comes from auth context
+}
+
+@InputType()
+class FollowSearch {
+	// “whose followers?” (target being followed)
+	@IsOptional()
+	@Field(() => String, { nullable: true })
+	followingId?: Types.ObjectId;
+
+	// “who is following others?” (target follower)
+	// NOTE: for "my followings", don’t accept from client; use auth memberId in service
+	@IsOptional()
+	@Field(() => String, { nullable: true })
+	followerId?: Types.ObjectId;
+}
+
+@InputType()
+export class FollowInquiry {
+	@IsNotEmpty()
+	@Min(1)
+	@Field(() => Int)
+	page: number;
+
+	@IsNotEmpty()
+	@Min(1)
+	@Field(() => Int)
+	limit: number;
+
+	@IsNotEmpty()
+	@Field(() => FollowSearch)
+	search: FollowSearch;
+}
