@@ -22,7 +22,6 @@ import { AuthMember } from '../auth/decorators/authMember.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 
 import { MemberType } from '../../libs/enums/member.enum';
-import { Message } from '../../libs/enums/common.enum';
 import { shapeIntoMongoObjectId } from '../../libs/config';
 
 @Resolver(() => Product)

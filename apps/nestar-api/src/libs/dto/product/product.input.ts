@@ -29,7 +29,6 @@ export class ProductInput {
 	@Field(() => ProductCategory)
 	productCategory: ProductCategory;
 
-	// Usually set by service: DRAFT/PENDING
 	@IsOptional()
 	@IsEnum(ProductStatus)
 	@Field(() => ProductStatus, { nullable: true })

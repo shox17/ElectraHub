@@ -83,8 +83,7 @@ export class CommentService {
 		if (parentId) {
 			match.parentId = parentId;
 		} else {
-			// if you store parentId in DB only for replies, top-level comments have no parentId
-			match.parentId = { $exists: false };
+			match.parentId = null;
 		}
 
 		const sortDirection = input?.direction === Direction.DESC ? -1 : 1;
@@ -95,6 +94,16 @@ export class CommentService {
 			.aggregate([
 				{ $match: match },
 				{ $sort: sort },
+				{
+					$graphLookup: {
+						from: 'comments', // 검색 대상 컬렉션 (Target collection)
+						startWith: '$_id', // 시작 지점 (Field to start the search)
+						connectFromField: '_id', // 부모 필드 (Field in the parent)
+						connectToField: 'parentId', // 자식의 부모 참조 필드 (Field in the child)
+						maxDepth: 10,
+						as: 'replies',
+					},
+				},
 				{
 					$facet: {
 						list: [{ $skip: (page - 1) * limit }, { $limit: limit }, lookupMember, { $unwind: '$memberData' }],
@@ -120,6 +129,9 @@ export class CommentService {
 
 		const removed = await this.commentModel.findByIdAndDelete(commentId).exec();
 		if (!removed) throw new InternalServerErrorException(Message.REMOVE_FAILED);
+
+		// 2. 해당 댓글을 부모로 가진 모든 자식 댓글들도 삭제 (Delete all children referencing this parent)
+		await this.commentModel.deleteMany({ parentId: commentId }).exec();
 
 		// decrement stats only if it was ACTIVE
 		if (existing.commentStatus === CommentStatus.ACTIVE) {

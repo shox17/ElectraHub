@@ -60,10 +60,10 @@ export class CommentResolver {
 		@Args('input') input: CommentsInquiry,
 		@AuthMember('_id') memberId: Types.ObjectId | null,
 	): Promise<Comments> {
-		input.search.commentRefId = shapeIntoMongoObjectId(input.search.commentRefId) as Types.ObjectId;
+		input.search.commentRefId = shapeIntoMongoObjectId(input.search.commentRefId);
 
 		if (input.search.parentId) {
-			input.search.parentId = shapeIntoMongoObjectId(input.search.parentId) as Types.ObjectId;
+			input.search.parentId = shapeIntoMongoObjectId(input.search.parentId);
 		}
 
 		return this.commentService.getComments(memberId, input);

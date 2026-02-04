@@ -20,8 +20,14 @@ export class Comment {
 	@Field(() => String)
 	commentRefId: Types.ObjectId;
 
+	@Field(() => String, { nullable: true })
+	parentId?: Types.ObjectId;
+
 	@Field(() => String)
 	memberId: Types.ObjectId;
+
+	@Field(() => [Comment], { nullable: true })
+	replies?: Comment[];
 
 	@Field(() => Date)
 	createdAt: Date;

@@ -47,9 +47,6 @@ export class ProductService {
 
 	async createProduct(input: ProductInput): Promise<Product> {
 		try {
-			// enforce workflow: shop cannot publish directly
-			input.productStatus = ProductStatus.DRAFT;
-
 			const created = await this.productModel.create(input);
 
 			// seller stats
@@ -131,6 +128,13 @@ export class ProductService {
 		};
 
 		const updateDoc: any = { ...input };
+
+		if (input.specs) {
+			delete updateDoc.specs;
+			Object.keys(input.specs).forEach((key) => {
+				updateDoc[`specs.${key}`] = input.specs[key];
+			});
+		}
 
 		// soft delete timestamp
 		if (productStatus === ProductStatus.DELETE) {
