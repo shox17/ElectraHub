@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import * as path from 'path';
 import { T } from './types/common';
 import { LikeGroup } from './enums/like.enum';
+import { OrderStatus } from './enums/order.enum';
 
 /* =======================
    SORTING CONFIG
@@ -10,6 +11,9 @@ import { LikeGroup } from './enums/like.enum';
 
 // Shop (AGENT)
 export const availableAgentSorts = ['createdAt', 'updatedAt', 'memberLikes', 'memberViews', 'memberRank'];
+
+// Orders
+export const availableOrderSorts = ['createdAt', 'orderTotal', 'orderStatus'];
 
 // Users
 export const availableMemberSorts = ['createdAt', 'updatedAt', 'memberLikes', 'memberViews'];
@@ -126,6 +130,24 @@ export const lookupAuthMemberFollowed = (input: LookupAuthMemberFollowed) => {
 	};
 };
 
+export const lookupOrderItems = {
+	$lookup: {
+		from: 'orderItems',
+		localField: '_id',
+		foreignField: 'orderId',
+		as: 'orderItems',
+	},
+};
+
+export const lookupProducts = {
+	$lookup: {
+		from: 'products',
+		localField: 'orderItems.productId',
+		foreignField: '_id',
+		as: 'productData',
+	},
+};
+
 /* =======================
    MEMBER LOOKUPS
 ======================= */
@@ -174,3 +196,4 @@ export const lookupVisit = {
 		as: 'visitedProduct.memberData',
 	},
 };
+
