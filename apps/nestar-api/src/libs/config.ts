@@ -35,6 +35,13 @@ export const availableBoardArticleSorts = ['createdAt', 'updatedAt', 'articleLik
 // Comments
 export const availableCommentSorts = ['createdAt', 'updatedAt'];
 
+// Notices
+export const availableNoticeSorts = [
+	'createdAt',
+	'displayOrder',
+	'isPinned',
+];
+
 /* =======================
    IMAGE CONFIG
 ======================= */

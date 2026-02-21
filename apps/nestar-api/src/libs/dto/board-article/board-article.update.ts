@@ -5,7 +5,6 @@ import { Types } from 'mongoose';
 
 /* =========================================================
    INPUT — UPDATE ARTICLE
-   (no memberId here; ownership enforced in service)
 ========================================================= */
 
 @InputType()
