@@ -7,8 +7,7 @@ import { JwtModule } from '@nestjs/jwt';
 	imports: [
 		HttpModule,
 		JwtModule.register({
-			secret: `${process.env.SECRET_TOKEN}`,
-			signOptions: { expiresIn: '30d' },
+			secret: process.env.ACCESS_TOKEN_SECRET || process.env.SECRET_TOKEN,
 		}),
 	],
 	providers: [AuthService],

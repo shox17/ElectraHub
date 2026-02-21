@@ -6,6 +6,7 @@ import { graphqlUploadExpress } from 'graphql-upload';
 import * as express from 'express';
 import { WsAdapter } from '@nestjs/platform-ws';
 import { join } from 'path';
+import * as cookieParser from 'cookie-parser';
 
 async function bootstrap() {
 	const app = await NestFactory.create(AppModule);
@@ -22,6 +23,7 @@ async function bootstrap() {
 
 	app.use(graphqlUploadExpress({ maxFileSize: 15_000_000, maxFiles: 10 }));
 	app.use('/uploads', express.static(join(process.cwd(), 'uploads')));
+	app.use(cookieParser());
 
 	app.useWebSocketAdapter(new WsAdapter(app));
 

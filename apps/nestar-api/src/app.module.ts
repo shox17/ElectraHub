@@ -26,6 +26,7 @@ const isProd = process.env.NODE_ENV === 'production';
 			resolvers: {
 				JSON: GraphQLJSON,
 			},
+			context: ({ req, res }) => ({ req, res }),
 			formatError: (error: T) => {
 				const graphQLFormattedError = {
 					code: error?.extensions?.code,

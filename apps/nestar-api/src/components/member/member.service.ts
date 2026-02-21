@@ -7,7 +7,8 @@ import {
 	UnauthorizedException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types, HydratedDocument } from 'mongoose';
+import { Model, Types } from 'mongoose';
+import { Response, Request } from 'express';
 
 import { Member, Members } from '../../libs/dto/member/member';
 import { LoginInput, MemberInput, MembersInquiry, ShopsInquiry } from '../../libs/dto/member/member.input';
@@ -50,15 +51,15 @@ export class MemberService {
       AUTH
     ========================= */
 
-	async signup(input: MemberInput): Promise<Member> {
+	async signup(input: MemberInput, res: Response): Promise<Member> {
 		const memberType = input.memberType ?? MemberType.USER;
 
-		// ✅ user/admin cannot send shopProfile
+		// user/admin cannot send shopProfile
 		if (memberType !== MemberType.AGENT && input.shopProfile) {
 			throw new BadRequestException('Only AGENT can set shopProfile.');
 		}
 
-		// ✅ agent can send it (optional)
+		// agent can send it (optional)
 		// If agent did not send it, you can set default: undefined
 		if (memberType === MemberType.AGENT) {
 			input.shopProfile = input.shopProfile ?? undefined;
@@ -69,11 +70,22 @@ export class MemberService {
 		input.memberPassword = await this.authService.hashPassword(input.memberPassword);
 
 		const created = await this.memberModel.create(input);
-		created.accessToken = await this.authService.createToken(created);
+
+		const accessToken = await this.authService.createAccessToken(created);
+		const refreshToken = await this.authService.createRefreshToken(created);
+
+		res.cookie('refreshToken', refreshToken, {
+			httpOnly: true,
+			secure: process.env.NODE_ENV === 'production',
+			sameSite: 'lax',
+			path: '/graphql',
+		});
+
+		created.accessToken = accessToken;
 		return created as Member;
 	}
 
-	async login(input: LoginInput): Promise<Member> {
+	async login(input: LoginInput, res: Response): Promise<Member> {
 		const { memberNick, memberPassword } = input;
 
 		const member = await this.memberModel.findOne({ memberNick }).select('+memberPassword').exec();
@@ -88,8 +100,37 @@ export class MemberService {
 		const ok = await this.authService.comparePassword(memberPassword, member.memberPassword);
 		if (!ok) throw new UnauthorizedException(Message.WRONG_PASSWORD);
 
-		member.accessToken = await this.authService.createToken(member);
+		const accessToken = await this.authService.createAccessToken(member);
+		const refreshToken = await this.authService.createRefreshToken(member);
+
+		res.cookie('refreshToken', refreshToken, {
+			httpOnly: true,
+			secure: process.env.NODE_ENV === 'production',
+			sameSite: 'lax',
+			path: '/graphql',
+		});
+
+		member.accessToken = accessToken;
 		return member as Member;
+	}
+
+	async refreshAccessToken(req: Request): Promise<string> {
+		const rt = (req as any).cookies?.refreshToken;
+		if (!rt) throw new UnauthorizedException('No refresh token');
+
+		const payload = await this.authService.verifyRefreshToken(rt);
+
+		const member = await this.memberModel.findById(payload._id).exec();
+		if (!member || member.memberStatus !== MemberStatus.ACTIVE) {
+			throw new UnauthorizedException('Member not active');
+		}
+
+		return this.authService.createAccessToken(member);
+	}
+
+	async logout(res: Response): Promise<boolean> {
+		res.clearCookie('refreshToken', { path: '/graphql' });
+		return true;
 	}
 
 	/* =========================

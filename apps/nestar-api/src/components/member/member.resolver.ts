@@ -1,4 +1,4 @@
-import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
+import { Args, Context, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { UseGuards, BadRequestException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { GraphQLUpload, FileUpload } from 'graphql-upload';
@@ -39,13 +39,25 @@ export class MemberResolver {
     ========================= */
 
 	@Mutation(() => Member)
-	async signup(@Args('input') input: MemberInput): Promise<Member> {
-		return this.memberService.signup(input);
+	async signup(@Args('input') input: MemberInput, @Context() ctx: any): Promise<Member> {
+		return this.memberService.signup(input, ctx.res);
 	}
 
 	@Mutation(() => Member)
-	async login(@Args('input') input: LoginInput): Promise<Member> {
-		return this.memberService.login(input);
+	async login(@Args('input') input: LoginInput, @Context() ctx: any): Promise<Member> {
+		return this.memberService.login(input, ctx.res);
+	}
+
+	// returns new access token
+	@Mutation(() => String)
+	refreshToken(@Context() ctx: any) {
+		return this.memberService.refreshAccessToken(ctx.req);
+	}
+
+	// clears refresh cookie
+	@Mutation(() => Boolean)
+	logout(@Context() ctx: any) {
+		return this.memberService.logout(ctx.res);
 	}
 
 	@UseGuards(AuthGuard)
