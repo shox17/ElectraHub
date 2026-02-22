@@ -20,6 +20,7 @@ export enum Message {
 	PROVIDE_ALLOWED_FORMAT = 'Please provide jpg, jpeg or png images!',
 	SELF_SUBSCRIPTION_DENIED = 'Self Subscription denied!',
 	ALREADY_SUBSCRIBED = 'You are already following this user.',
+	SEARCH_FAILED = 'Failed to retrieve notices. Please try again later.',
 
 	// ===== ElectraHub specific =====
 	SHOP_NOT_VERIFIED = 'Shop is not verified yet!',

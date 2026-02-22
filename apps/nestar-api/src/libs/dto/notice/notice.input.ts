@@ -105,10 +105,6 @@ class ANISearch {
 	@IsOptional()
 	@Field(() => String, { nullable: true })
 	text?: string;
-
-	@IsOptional()
-	@Field(() => String, { nullable: true })
-	authorId?: Types.ObjectId;
 }
 
 @InputType()
