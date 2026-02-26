@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AuthModule } from '../auth/auth.module';
 import { ViewModule } from '../view/view.module';
@@ -13,8 +13,8 @@ import { ProductService } from './product.service';
 		MongooseModule.forFeature([{ name: 'Product', schema: ProductSchema }]),
 		AuthModule,
 		ViewModule,
-		MemberModule,
-		LikeModule,
+		forwardRef(() => MemberModule),
+		forwardRef(() => LikeModule),
 	],
 	providers: [ProductResolver, ProductService],
 	exports: [ProductService],

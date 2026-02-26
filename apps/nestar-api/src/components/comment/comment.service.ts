@@ -15,6 +15,8 @@ import { CommentGroup, CommentStatus } from '../../libs/enums/comment.enum';
 
 import { lookupMember } from '../../libs/config';
 import { T } from '../../libs/types/common';
+import { NotificationService } from '../notification/notification.service';
+import { NotificationGroup, NotificationType } from '../../libs/enums/notification.enum';
 
 @Injectable()
 export class CommentService {
@@ -23,6 +25,7 @@ export class CommentService {
 		private readonly memberService: MemberService,
 		private readonly productService: ProductService,
 		private readonly boardArticleService: BoardArticleService,
+		private readonly notificationService: NotificationService,
 	) {}
 
 	/* =========================
@@ -37,6 +40,9 @@ export class CommentService {
 
 			// stats (+1)
 			await this.bumpCommentCounter(input.commentGroup, input.commentRefId, +1);
+
+			// notification (COMMENT)
+			await this.createCommentNotification(memberId, input);
 
 			return created as Comment;
 		} catch (err: any) {
@@ -174,5 +180,49 @@ export class CommentService {
 			default:
 				throw new InternalServerErrorException(Message.SOMETHING_WENT_WRONG);
 		}
+	}
+
+	private async createCommentNotification(authorId: Types.ObjectId, input: CommentInput) {
+		// receiver depends on where the comment was made
+		let receiverId = null;
+
+		if (input.commentGroup === CommentGroup.MEMBER) {
+			// profile owner is the refId itself
+			receiverId = input.commentRefId;
+		} else if (input.commentGroup === CommentGroup.PRODUCT) {
+			// notify product owner
+			const product = await this.productService.getProduct(null, input.commentRefId);
+			receiverId = product?.memberId ?? null;
+		} else if (input.commentGroup === CommentGroup.ARTICLE) {
+			// notify article owner
+			const article = await this.boardArticleService.getBoardArticle(null, input.commentRefId);
+			receiverId = article?.memberId ?? null;
+		}
+
+		if (!receiverId) return;
+
+		// don’t notify self
+		if (receiverId.toString() === authorId.toString()) return;
+
+		await this.notificationService.createEventNotification({
+			notificationType: NotificationType.COMMENT,
+			notificationGroup:
+				input.commentGroup === CommentGroup.MEMBER
+					? NotificationGroup.MEMBER
+					: input.commentGroup === CommentGroup.PRODUCT
+						? NotificationGroup.PRODUCT
+						: NotificationGroup.ARTICLE,
+
+			authorId: authorId,
+			receiverId: receiverId,
+
+			notificationTitle: input.commentGroup === CommentGroup.MEMBER ? 'New comment on your profile' : 'New comment',
+
+			notificationDesc: input.commentContent?.slice(0, 120) ?? null,
+
+			// targets (only for product/article)
+			productId: input.commentGroup === CommentGroup.PRODUCT ? input.commentRefId : null,
+			articleId: input.commentGroup === CommentGroup.ARTICLE ? input.commentRefId : null,
+		});
 	}
 }

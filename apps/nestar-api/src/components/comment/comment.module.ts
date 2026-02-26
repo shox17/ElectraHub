@@ -7,13 +7,15 @@ import { AuthModule } from '../auth/auth.module';
 import { MemberModule } from '../member/member.module';
 import { ProductModule } from '../product/product.module';
 import { BoardArticleModule } from '../board-article/board-article.module';
+import { NotificationModule } from '../notification/notification.module';
 
 @Module({
 	imports: [
 		MongooseModule.forFeature([{ name: 'Comment', schema: CommentSchema }]),
 
 		AuthModule,
-		MemberModule,
+		forwardRef(() => MemberModule),
+		NotificationModule,
 
 		forwardRef(() => ProductModule),
 		forwardRef(() => BoardArticleModule),

@@ -3,64 +3,128 @@ import { NotificationGroup, NotificationStatus, NotificationType } from '../libs
 
 const NotificationSchema = new Schema(
 	{
+		/**
+		 * WHAT happened
+		 */
 		notificationType: {
 			type: String,
-			enum: NotificationType,
+			enum: Object.values(NotificationType),
 			required: true,
+			index: true,
 		},
 
-		notificationStatus: {
-			type: String,
-			enum: NotificationStatus,
-			default: NotificationStatus.WAIT,
-		},
-
+		/**
+		 * WHERE it happened (domain)
+		 */
 		notificationGroup: {
 			type: String,
-			enum: NotificationGroup,
+			enum: Object.values(NotificationGroup),
 			required: true,
+			index: true,
 		},
 
-		notificationTitle: {
+		/**
+		 * Inbox read state
+		 */
+		notificationStatus: {
 			type: String,
-			required: true,
+			enum: Object.values(NotificationStatus),
+			default: NotificationStatus.UNREAD,
+			index: true,
 		},
 
-		notificationDesc: {
-			type: String,
-		},
+		/**
+		 * UI message
+		 */
+		notificationTitle: { type: String, required: true, trim: true, maxlength: 120 },
+		notificationDesc: { type: String, default: null, trim: true, maxlength: 500 },
 
+		/**
+		 * WHO did it
+		 */
 		authorId: {
 			type: Schema.Types.ObjectId,
-			required: true,
 			ref: 'Member',
+			required: true,
+			index: true,
 		},
 
+		/**
+		 * WHO receives it
+		 */
 		receiverId: {
 			type: Schema.Types.ObjectId,
-			required: true,
 			ref: 'Member',
+			required: true,
+			index: true,
 		},
 
-		productId: {
-			type: Schema.Types.ObjectId,
-			ref: 'Product',
-		},
+		/**
+		 * When user read it
+		 */
+		readAt: { type: Date, default: null },
 
-		articleId: {
-			type: Schema.Types.ObjectId,
-			ref: 'BoardArticle',
-		},
+		/**
+		 * Targets (set only one depending on group/type)
+		 */
+		productId: { type: Schema.Types.ObjectId, ref: 'Product', default: null, index: true },
+		articleId: { type: Schema.Types.ObjectId, ref: 'BoardArticle', default: null, index: true },
+
+		// For NotificationType.ORDER
+		orderId: { type: Schema.Types.ObjectId, ref: 'Order', default: null, index: true },
+
+		/**
+		 * Anti-spam / dedupe key
+		 */
+		dedupeKey: { type: String, default: null },
+
+		/**
+		 * Inbox management
+		 * - archive: hide from inbox
+		 * - deletedAt: soft delete
+		 */
+		isArchived: { type: Boolean, default: false, index: true },
+		deletedAt: { type: Date, default: null },
 	},
-	{ timestamps: true, collection: 'notifications' },
+	{
+		timestamps: true,
+		collection: 'notifications',
+		versionKey: false,
+	},
 );
 
-// Index for inbox (receiver notifications list)
-NotificationSchema.index({ receiverId: 1, notificationStatus: 1, createdAt: -1 });
+/**
+ * Indexes
+ */
 
-// Indexes for fast target lookups
-NotificationSchema.index({ productId: 1, createdAt: -1 });
-NotificationSchema.index({ articleId: 1, createdAt: -1 });
+// fast inbox list (pagination newest first)
+NotificationSchema.index({ receiverId: 1, isArchived: 1, deletedAt: 1, createdAt: -1 });
+
+// unread counts / unread filtering
+NotificationSchema.index({ receiverId: 1, notificationStatus: 1, isArchived: 1, deletedAt: 1 });
+
+// prevent duplicates per receiver (only when dedupeKey is a string)
+NotificationSchema.index(
+	{ receiverId: 1, dedupeKey: 1 },
+	{
+		unique: true,
+		partialFilterExpression: { dedupeKey: { $type: 'string' } },
+	},
+);
+
+// quick lookups by actor + time (optional)
 NotificationSchema.index({ authorId: 1, createdAt: -1 });
+
+/**
+ * Optional safety: don’t notify self
+ * (still enforce in service too)
+ */
+NotificationSchema.pre('save', function (next) {
+	// @ts-ignore
+	if (this.authorId?.toString() === this.receiverId?.toString()) {
+		return next(new Error('Cannot notify self'));
+	}
+	next();
+});
 
 export default NotificationSchema;

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, forwardRef, Inject, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { Direction, Message } from './../../libs/enums/common.enum';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -23,8 +23,10 @@ import { LikeGroup } from '../../libs/enums/like.enum';
 export class BoardArticleService {
 	constructor(
 		@InjectModel('BoardArticle') private readonly boardArticleModel: Model<BoardArticle>,
+		@Inject(forwardRef(() => MemberService))
 		private readonly memberService: MemberService,
 		private readonly viewService: ViewService,
+		@Inject(forwardRef(() => LikeService))
 		private readonly likeService: LikeService,
 	) {}
 

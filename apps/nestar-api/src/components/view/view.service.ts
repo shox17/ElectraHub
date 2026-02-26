@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { Product } from './../../libs/dto/product/product';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { View } from '../../libs/dto/view/view';

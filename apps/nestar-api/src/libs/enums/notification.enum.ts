@@ -1,31 +1,44 @@
 import { registerEnumType } from '@nestjs/graphql';
 
+/**
+ * WHAT happened (event)
+ */
 export enum NotificationType {
-	LIKE = 'LIKE',
 	COMMENT = 'COMMENT',
+	FOLLOW = 'FOLLOW',
+	LIKE = 'LIKE',
 	ORDER = 'ORDER',
-	ORDER_STATUS = 'ORDER_STATUS',
-	RESTOCK = 'RESTOCK',
-	PRICE_DROP = 'PRICE_DROP',
 }
+
 registerEnumType(NotificationType, {
 	name: 'NotificationType',
+	description: 'Event that triggered the notification',
 });
 
-export enum NotificationStatus {
-	WAIT = 'WAIT',
-	READ = 'READ',
-}
-registerEnumType(NotificationStatus, {
-	name: 'NotificationStatus',
-});
-
+/**
+ * WHERE it happened (domain)
+ */
 export enum NotificationGroup {
 	MEMBER = 'MEMBER',
-	ARTICLE = 'ARTICLE',
 	PRODUCT = 'PRODUCT',
+	ARTICLE = 'ARTICLE',
 	ORDER = 'ORDER',
 }
+
 registerEnumType(NotificationGroup, {
 	name: 'NotificationGroup',
+	description: 'Domain group associated with the notification',
+});
+
+/**
+ * Inbox read state
+ */
+export enum NotificationStatus {
+	UNREAD = 'UNREAD',
+	READ = 'READ',
+}
+
+registerEnumType(NotificationStatus, {
+	name: 'NotificationStatus',
+	description: 'Read state of the notification',
 });

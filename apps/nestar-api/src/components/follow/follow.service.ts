@@ -14,12 +14,15 @@ import { Direction, Message } from '../../libs/enums/common.enum';
 import { FollowInquiry } from '../../libs/dto/follow/follow.input';
 import { T } from '../../libs/types/common';
 import { LikeGroup } from '../../libs/enums/like.enum';
+import { NotificationService } from '../notification/notification.service';
+import { NotificationGroup, NotificationType } from '../../libs/enums/notification.enum';
 
 @Injectable()
 export class FollowService {
 	constructor(
 		@InjectModel('Follow') private readonly followModel: Model<Follower | Following>,
 		private readonly memberService: MemberService,
+		private readonly notificationService: NotificationService,
 	) {}
 
 	/* =========================
@@ -44,6 +47,19 @@ export class FollowService {
 
 		await this.memberService.memberStatsEditor({ _id: followerId, targetKey: 'memberFollowings', modifier: 1 });
 		await this.memberService.memberStatsEditor({ _id: followingId, targetKey: 'memberFollowers', modifier: 1 });
+
+		// create FOLLOW notification (event-driven)
+		const followerMember = await this.memberService.getMember(null, followerId);
+		await this.notificationService.createEventNotification({
+			notificationType: NotificationType.FOLLOW,
+			notificationGroup: NotificationGroup.MEMBER,
+
+			authorId: followerId, // who followed
+			receiverId: followingId, // who gets notification
+
+			notificationTitle: 'New follower',
+			notificationDesc: `${followerMember.memberNick ?? 'Someone'} started following you`,
+		});
 
 		return created as Follower;
 	}

@@ -1,6 +1,8 @@
 import {
 	BadRequestException,
 	ForbiddenException,
+	forwardRef,
+	Inject,
 	Injectable,
 	InternalServerErrorException,
 	NotFoundException,
@@ -36,8 +38,10 @@ import { lookupAuthMemberLiked, lookupMember, shapeIntoMongoObjectId } from '../
 export class ProductService {
 	constructor(
 		@InjectModel('Product') private readonly productModel: Model<Product>,
+		@Inject(forwardRef(() => MemberService))
 		private readonly memberService: MemberService,
 		private readonly viewService: ViewService,
+		@Inject(forwardRef(() => LikeService))
 		private readonly likeService: LikeService,
 	) {}
 

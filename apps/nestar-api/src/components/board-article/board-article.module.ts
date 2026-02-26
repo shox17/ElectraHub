@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { BoardArticleResolver } from './board-article.resolver';
 import { BoardArticleService } from './board-article.service';
 import { MongooseModule } from '@nestjs/mongoose';
@@ -17,9 +17,9 @@ import { LikeModule } from '../like/like.module';
 			},
 		]),
 		AuthModule,
-		MemberModule,
+		forwardRef(() => MemberModule),
 		ViewModule,
-		LikeModule,
+		forwardRef(() => LikeModule),
 	],
 	providers: [BoardArticleResolver, BoardArticleService],
 	exports: [BoardArticleService],

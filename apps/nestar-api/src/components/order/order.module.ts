@@ -10,6 +10,7 @@ import { MemberModule } from '../member/member.module';
 import OrderSchema from '../../schemas/Order.model';
 import OrderItemSchema from '../../schemas/OrderItem.model';
 import ProductSchema from '../../schemas/Product.model';
+import { NotificationModule } from '../notification/notification.module';
 
 @Module({
 	imports: [
@@ -18,6 +19,7 @@ import ProductSchema from '../../schemas/Product.model';
 			{ name: 'OrderItem', schema: OrderItemSchema },
 			{ name: 'Product', schema: ProductSchema },
 		]),
+		NotificationModule,
 		AuthModule,
 		MemberModule,
 	],

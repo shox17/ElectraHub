@@ -25,6 +25,8 @@ import {
 	ShopUpdateOrderItemReturnInput,
 	UpdateOrderItemDeliveryInput,
 } from '../../libs/dto/order/order.update';
+import { NotificationService } from '../notification/notification.service';
+import { NotificationGroup, NotificationType } from '../../libs/enums/notification.enum';
 
 @Injectable()
 export class OrderService {
@@ -32,6 +34,7 @@ export class OrderService {
 		@InjectModel('Order') private readonly orderModel: Model<any>,
 		@InjectModel('OrderItem') private readonly orderItemModel: Model<any>,
 		@InjectModel('Product') private readonly productModel: Model<any>,
+		private readonly notificationService: NotificationService,
 	) {}
 
 	/* ================================
@@ -85,6 +88,28 @@ export class OrderService {
 
 		// Record order items
 		await this.recordOrderItems(newOrder._id, input.items, products);
+
+		const orderItems = await this.orderItemModel
+			.find({ orderId: newOrder._id })
+			.select({ shopId: 1, productNameSnapshot: 1 })
+			.lean();
+
+		const uniqueShopIds = [...new Set(orderItems.map((i) => i.shopId))];
+
+		await Promise.all(
+			uniqueShopIds.map(async (shopId) => {
+				await this.notificationService.createEventNotification({
+					notificationType: NotificationType.ORDER,
+					notificationGroup: NotificationGroup.ORDER,
+					authorId: input.memberId, // buyer is actor
+					receiverId: shopId, // shop receives
+					notificationTitle: 'New order received',
+					notificationDesc: `Order ${newOrder.orderCode}`,
+					orderId: newOrder._id,
+					dedupeKey: `ORDER:NEW:${newOrder._id}:${shopId}`,
+				});
+			}),
+		);
 
 		return newOrder;
 	}
@@ -156,6 +181,24 @@ export class OrderService {
 		order.paymentStatus = PaymentStatus.PAID;
 		order.orderStatus = OrderStatus.PROCESSING;
 		await order.save();
+
+		const items = await this.orderItemModel.find({ orderId: order._id }).select({ shopId: 1 }).lean();
+		const uniqueShopIds = [...new Set(items.map((i) => i.shopId))];
+
+		await Promise.all(
+			uniqueShopIds.map((shopId) =>
+				this.notificationService.createEventNotification({
+					notificationType: NotificationType.ORDER,
+					notificationGroup: NotificationGroup.ORDER,
+					authorId: memberId, // buyer
+					receiverId: shopId,
+					notificationTitle: 'Order paid',
+					notificationDesc: `Order ${order.orderCode} is paid and ready to process`,
+					orderId: order._id,
+					dedupeKey: `ORDER:PAID:${order._id}:${shopId}`,
+				}),
+			),
+		);
 
 		// update ALL order items delivery status
 		await this.orderItemModel.updateMany(
@@ -380,6 +423,17 @@ export class OrderService {
 		}
 
 		await order.save();
+
+		await this.notificationService.createEventNotification({
+			notificationType: NotificationType.ORDER,
+			notificationGroup: NotificationGroup.ORDER,
+			authorId: input.memberId, // buyer
+			receiverId: orderItem.shopId, // shop
+			notificationTitle: 'Return requested',
+			notificationDesc: input.reason?.slice(0, 120) ?? null,
+			orderId: order._id,
+			dedupeKey: `ORDER:RETURN:REQ:${order._id}:${orderItem._id}`,
+		});
 
 		const result = await this.orderModel.aggregate([
 			{ $match: { _id: order._id } },
@@ -621,6 +675,22 @@ export class OrderService {
 			await order.save();
 		}
 
+		await this.notificationService.createEventNotification({
+			notificationType: NotificationType.ORDER,
+			notificationGroup: NotificationGroup.ORDER,
+			authorId: shopId, // shop is actor
+			receiverId: order.memberId, // buyer receives
+			notificationTitle:
+				to === DeliveryStatus.SHIPPED
+					? 'Your item was shipped'
+					: to === DeliveryStatus.DELIVERED
+						? 'Your item was delivered'
+						: 'Order update',
+			notificationDesc: `Order ${order.orderCode}`,
+			orderId: orderId,
+			dedupeKey: `ORDER:DELIVERY:${orderId}:${orderItem._id}:${to}`, // item-specific
+		});
+
 		return await this.getShopOrder(orderId, shopId);
 	}
 
@@ -727,6 +797,22 @@ export class OrderService {
 		}
 
 		await order.save();
+
+		await this.notificationService.createEventNotification({
+			notificationType: NotificationType.ORDER,
+			notificationGroup: NotificationGroup.ORDER,
+			authorId: shopId,
+			receiverId: order.memberId,
+			notificationTitle:
+				target === ReturnStatus.APPROVED
+					? 'Return approved'
+					: target === ReturnStatus.REJECTED
+						? 'Return rejected'
+						: 'Refund processed',
+			notificationDesc: `Order ${order.orderCode}`,
+			orderId: orderId,
+			dedupeKey: `ORDER:RETURN:${orderId}:${orderItem._id}:${target}`,
+		});
 
 		// Return shop view of the order (only this shop’s items + memberData + productData)
 		return await this.getShopOrder(orderId, shopId);

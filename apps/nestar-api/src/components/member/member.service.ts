@@ -376,7 +376,19 @@ export class MemberService {
 		const { _id, targetKey, modifier } = input;
 
 		const updated = await this.memberModel
-			.findByIdAndUpdate(_id, { $inc: { [targetKey]: modifier } }, { new: true })
+			.findOneAndUpdate(
+				{ _id },
+				[
+					{
+						$set: {
+							[targetKey]: {
+								$max: [0, { $add: [{ $ifNull: [`$${targetKey}`, 0] }, modifier] }],
+							},
+						},
+					},
+				],
+				{ new: true },
+			)
 			.exec();
 
 		return updated as Member;
