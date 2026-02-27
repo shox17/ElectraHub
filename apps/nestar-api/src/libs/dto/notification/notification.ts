@@ -1,7 +1,7 @@
-import { Field, ObjectType } from '@nestjs/graphql';
+import { Field, Int, ObjectType } from '@nestjs/graphql';
 import { NotificationGroup, NotificationStatus, NotificationType } from '../../enums/notification.enum';
 import mongoose from 'mongoose';
-import { TotalCounter } from '../member/member';
+import { Member, TotalCounter } from '../member/member';
 
 @ObjectType()
 export class Notification {
@@ -52,13 +52,24 @@ export class Notification {
 
 	@Field(() => Date)
 	updatedAt: Date;
+
+	/** from aggregation */
+
+	@Field(() => Member, { nullable: true })
+	authorData?: Member;
 }
 
 @ObjectType()
 export class Notifications {
-  @Field(() => [Notification])
-  list: Notification[];
+	@Field(() => [Notification])
+	list: Notification[];
 
-  @Field(() => [TotalCounter], { nullable: true })
-  metaCounter: TotalCounter[];
+	@Field(() => [TotalCounter], { nullable: true })
+	metaCounter: TotalCounter[];
+}
+
+@ObjectType()
+export class UnreadNotificationCount {
+	@Field(() => Int)
+	count: number;
 }

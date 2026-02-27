@@ -13,6 +13,7 @@ import { Types } from 'mongoose';
 import { AuthService } from '../components/auth/auth.service';
 import { MemberType } from '../libs/enums/member.enum';
 import { shapeIntoMongoObjectId } from '../libs/config';
+import { Notification } from '../libs/dto/notification/notification';
 
 type SocketMember = {
 	_id: Types.ObjectId;
@@ -20,7 +21,7 @@ type SocketMember = {
 	memberType?: MemberType;
 } | null;
 
-type GatewayEvent = 'info' | 'message' | 'getMessages';
+type GatewayEvent = 'info' | 'message' | 'getMessages' | 'notification';
 
 interface MessagePayload {
 	event: 'message';
@@ -40,7 +41,12 @@ interface GetMessagesPayload {
 	list: MessagePayload[];
 }
 
-type AnyOutgoing = InfoPayload | MessagePayload | GetMessagesPayload;
+interface NotificationPayload {
+	event: 'notification';
+	notification: Notification;
+}
+
+type AnyOutgoing = InfoPayload | MessagePayload | GetMessagesPayload | NotificationPayload;
 
 @WebSocketGateway({ transports: ['websocket'] })
 export class SocketGateway implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect {
@@ -116,6 +122,23 @@ export class SocketGateway implements OnGatewayInit, OnGatewayConnection, OnGate
 			totalClients: this.total,
 			memberData: authMember,
 			action: 'left',
+		});
+	}
+
+	public notifyMember(memberId: Types.ObjectId, notification: any) {
+		const payload: NotificationPayload = {
+			event: 'notification',
+			notification,
+		};
+
+		// send to every connected client where auth _id matches
+		this.server.clients.forEach((client) => {
+			const auth = this.clientAuthMap.get(client as any) ?? null;
+			if (!auth?._id) return;
+
+			if (auth._id.toString() === memberId.toString()) {
+				this.sendToClient(client as any, payload);
+			}
 		});
 	}
 

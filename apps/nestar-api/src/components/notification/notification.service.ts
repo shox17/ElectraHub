@@ -5,16 +5,23 @@ import { CreateNotificationDto } from '../../libs/dto/notification/notification.
 import { NotificationGroup, NotificationStatus, NotificationType } from '../../libs/enums/notification.enum';
 import { Direction, Message } from '../../libs/enums/common.enum';
 import { T } from '../../libs/types/common';
-import { Notifications, Notification } from '../../libs/dto/notification/notification';
+import { Notifications, Notification, UnreadNotificationCount } from '../../libs/dto/notification/notification';
 import {
 	ArchiveNotificationInput,
+	DeleteNotificationInput,
 	MarkNotificationReadInput,
 	NotificationsInquiry,
+	UnarchiveNotificationInput,
 } from '../../libs/dto/notification/notification.input';
+import { lookupNotificationAuthor } from '../../libs/config';
+import { SocketGateway } from '../../socket/socket.gateway';
 
 @Injectable()
 export class NotificationService {
-	constructor(@InjectModel('Notification') private readonly notificationModel: Model<any>) {}
+	constructor(
+		@InjectModel('Notification') private readonly notificationModel: Model<Notification>,
+		private readonly socketGateway: SocketGateway,
+	) {}
 
 	// =========================================================
 	// EVENT NOTIFICATION CREATION (CORE BRAIN)
@@ -59,6 +66,9 @@ export class NotificationService {
 			case NotificationGroup.ORDER:
 				if (!hasOrder) throw new BadRequestException('ORDER notification must include orderId');
 				break;
+			case NotificationGroup.MEMBER:
+				// no required target
+				break;
 		}
 
 		// BUILD DEDUPE KEY
@@ -73,6 +83,9 @@ export class NotificationService {
 				case NotificationType.LIKE:
 					if (dto.productId) dedupeKey = `LIKE:PRODUCT:${dto.productId}:${dto.authorId}:${dto.receiverId}`;
 					if (dto.articleId) dedupeKey = `LIKE:ARTICLE:${dto.articleId}:${dto.authorId}:${dto.receiverId}`;
+					if (dto.notificationGroup === NotificationGroup.MEMBER) {
+						dedupeKey = `LIKE:MEMBER:${dto.receiverId}:${dto.authorId}`;
+					}
 					break;
 
 				case NotificationType.ORDER:
@@ -97,9 +110,9 @@ export class NotificationService {
 			authorId: dto.authorId,
 			receiverId: dto.receiverId,
 
-			productId: dto.productId ? dto.productId : null,
-			articleId: dto.articleId ? dto.articleId : null,
-			orderId: dto.orderId ? dto.orderId : null,
+			productId: dto.productId ?? null,
+			articleId: dto.articleId ?? null,
+			orderId: dto.orderId ?? null,
 
 			readAt: null,
 			isArchived: false,
@@ -108,23 +121,39 @@ export class NotificationService {
 			dedupeKey,
 		};
 
-		// DEDUPE UPSERT
-		if (dedupeKey) {
-			return await this.notificationModel.findOneAndUpdate(
-				{ receiverId: payload.receiverId, dedupeKey, deletedAt: null },
-				{
-					$set: {
-						...payload,
-						notificationStatus: NotificationStatus.UNREAD,
-						readAt: null,
+		// CREATE / UPSERT
+		const saved = dedupeKey
+			? await this.notificationModel.findOneAndUpdate(
+					{ receiverId: payload.receiverId, dedupeKey, deletedAt: null },
+					{
+						$set: {
+							...payload,
+							notificationStatus: NotificationStatus.UNREAD,
+							readAt: null,
+						},
 					},
-				},
-				{ upsert: true, new: true, setDefaultsOnInsert: true },
-			);
+					{ upsert: true, new: true, setDefaultsOnInsert: true },
+				)
+			: await this.notificationModel.create(payload);
+
+		// REALTIME PUSH (don’t break main request if socket fails)
+		try {
+			// populate author info for UI (avatar/nickname)
+			const enriched = await this.notificationModel
+				.findById(saved._id)
+				.populate('authorId', 'memberNick memberImage')
+				.lean();
+
+			// send to receiver
+			this.socketGateway.notifyMember(payload.receiverId, {
+				...enriched,
+				authorData: enriched?.authorId ?? null,
+			});
+		} catch (e) {
+			console.warn('notification realtime push failed:', e?.message ?? e);
 		}
 
-		// NORMAL CREATE
-		return await this.notificationModel.create(payload);
+		return saved;
 	}
 
 	// =========================================================
@@ -162,7 +191,12 @@ export class NotificationService {
 				{ $sort: sort },
 				{
 					$facet: {
-						list: [{ $skip: (page - 1) * limit }, { $limit: limit }],
+						list: [
+							{ $skip: (page - 1) * limit },
+							{ $limit: limit },
+							lookupNotificationAuthor,
+							{ $unwind: { path: '$authorData', preserveNullAndEmptyArrays: true } },
+						],
 						metaCounter: [{ $count: 'total' }],
 					},
 				},
@@ -177,6 +211,7 @@ export class NotificationService {
 		const updated: Notification = await this.notificationModel.findOneAndUpdate(
 			{
 				_id: input.notificationId,
+				notificationStatus: NotificationStatus.UNREAD,
 				receiverId: memberId,
 				deletedAt: null,
 			},
@@ -215,6 +250,48 @@ export class NotificationService {
 		const updated = await this.notificationModel.findOneAndUpdate(
 			{ _id: input.notificationId, receiverId: memberId, deletedAt: null },
 			{ $set: { isArchived: true } },
+			{ new: true },
+		);
+
+		if (!updated) throw new NotFoundException(Message.NO_DATA_FOUND);
+
+		return updated as Notification;
+	}
+
+	async deleteNotification(memberId: Types.ObjectId, input: DeleteNotificationInput): Promise<boolean> {
+		const updated = await this.notificationModel.findOneAndUpdate(
+			{
+				_id: input.notificationId,
+				receiverId: memberId,
+				deletedAt: null,
+			},
+			{ $set: { deletedAt: new Date() } },
+			{ new: true },
+		);
+
+		if (!updated) throw new NotFoundException('Notification not found');
+		return true;
+	}
+
+	async unreadNotificationCount(memberId: Types.ObjectId): Promise<UnreadNotificationCount> {
+		const count = await this.notificationModel.countDocuments({
+			receiverId: memberId,
+			notificationStatus: NotificationStatus.UNREAD,
+			isArchived: false,
+			deletedAt: null,
+		});
+
+		return { count };
+	}
+
+	async unarchiveNotification(memberId: Types.ObjectId, input: UnarchiveNotificationInput): Promise<Notification> {
+		const updated = await this.notificationModel.findOneAndUpdate(
+			{
+				_id: input.notificationId,
+				receiverId: memberId,
+				deletedAt: null,
+			},
+			{ $set: { isArchived: false } },
 			{ new: true },
 		);
 

@@ -36,11 +36,7 @@ export const availableBoardArticleSorts = ['createdAt', 'updatedAt', 'articleLik
 export const availableCommentSorts = ['createdAt', 'updatedAt'];
 
 // Notices
-export const availableNoticeSorts = [
-	'createdAt',
-	'displayOrder',
-	'isPinned',
-];
+export const availableNoticeSorts = ['createdAt', 'displayOrder', 'isPinned'];
 
 /* =======================
    IMAGE CONFIG
@@ -168,6 +164,15 @@ export const lookupMember = {
 	},
 };
 
+export const lookupNotificationAuthor = {
+	$lookup: {
+		from: 'members',
+		localField: 'authorId',
+		foreignField: '_id',
+		as: 'authorData',
+	},
+};
+
 export const lookupFollowingData = {
 	$lookup: {
 		from: 'members',
@@ -203,4 +208,3 @@ export const lookupVisit = {
 		as: 'visitedProduct.memberData',
 	},
 };
-

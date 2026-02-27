@@ -73,3 +73,19 @@ export class ArchiveNotificationInput {
 	@Field(() => String)
 	notificationId: Types.ObjectId;
 }
+
+@InputType()
+export class DeleteNotificationInput {
+	@IsNotEmpty()
+	@IsMongoId()
+	@Field(() => String)
+	notificationId: Types.ObjectId;
+}
+
+@InputType()
+export class UnarchiveNotificationInput {
+	@IsNotEmpty()
+	@IsMongoId()
+	@Field(() => String)
+	notificationId: Types.ObjectId;
+}
