@@ -88,17 +88,24 @@ export class SocketGateway implements OnGatewayInit, OnGatewayConnection, OnGate
 		// ✅ ws-native incoming message handler
 		client.on('message', async (raw) => {
 			const text = raw.toString();
-
-			// Optional: accept JSON messages for future events
-			// If plain text, treat as chat message
 			let payloadText = text;
+
 			try {
 				const maybeJson = JSON.parse(text);
+
+				// 🚨 IGNORING APOLLO'S SYSTEM MESSAGES 🚨
+				if (maybeJson.type === 'connection_init' || maybeJson.type === 'ping') {
+					// Optional: send a connection_ack back so Apollo knows it's connected
+					client.send(JSON.stringify({ type: 'connection_ack' }));
+					return;
+				}
+
 				if (typeof maybeJson?.text === 'string') payloadText = maybeJson.text;
 			} catch {
 				// ignore, plain text
 			}
 
+			// Only process actual chat messages
 			await this.onClientMessage(client, payloadText);
 		});
 

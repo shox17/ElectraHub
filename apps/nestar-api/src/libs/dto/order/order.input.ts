@@ -20,7 +20,6 @@ import {
 	OrderStatus,
 	PaymentStatus,
 	ReturnStatus,
-	ShopAllowedReturnStatus,
 } from '../../enums/order.enum';
 import { availableOrderSorts } from '../../config';
 

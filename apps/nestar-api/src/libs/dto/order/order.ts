@@ -128,7 +128,7 @@ export class Orders {
 	list: Order[];
 
 	@Field(() => [TotalCounter], { nullable: true })
-	metaCounter?: TotalCounter[];
+	metaCounter: TotalCounter[];
 }
 
 @ObjectType()
