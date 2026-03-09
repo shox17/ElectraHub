@@ -38,14 +38,6 @@ export class BoardArticleService {
 
 	async createBoardArticle(memberId: Types.ObjectId, input: BoardArticleInput): Promise<BoardArticle> {
 		try {
-			// electronic shop logic: if article is about a PRODUCT/SHOP it must reference something
-			if (
-				(input.articleGroup === ArticleGroup.PRODUCT || input.articleGroup === ArticleGroup.SHOP) &&
-				!input.articleRefId
-			) {
-				throw new BadRequestException(Message.BAD_REQUEST);
-			}
-
 			// set author from auth context
 			input.memberId = memberId;
 

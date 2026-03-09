@@ -21,7 +21,6 @@ export class BoardArticleInput {
 	@Field(() => ArticleGroup)
 	articleGroup: ArticleGroup;
 
-	// When articleGroup is PRODUCT/SHOP, this must be provided
 	@IsOptional()
 	@Field(() => String, { nullable: true })
 	articleRefId?: Types.ObjectId;
