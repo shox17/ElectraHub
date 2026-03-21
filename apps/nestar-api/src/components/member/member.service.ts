@@ -140,10 +140,7 @@ export class MemberService {
 	async updateMyProfile(memberId: Types.ObjectId, input: UpdateMyProfileInput): Promise<Member> {
 		try {
 			const requestedStatus = input.memberStatus;
-			if (requestedStatus && requestedStatus !== MemberStatus.DELETE) {
-				throw new BadRequestException(Message.BAD_REQUEST);
-			}
-
+		
 			if (requestedStatus === MemberStatus.DELETE) {
 				const deleted = await this.memberModel
 					.findOneAndUpdate(

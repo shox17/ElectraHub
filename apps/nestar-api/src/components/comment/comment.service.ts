@@ -102,17 +102,70 @@ export class CommentService {
 				{ $sort: sort },
 				{
 					$graphLookup: {
-						from: 'comments', // 검색 대상 컬렉션 (Target collection)
-						startWith: '$_id', // 시작 지점 (Field to start the search)
-						connectFromField: '_id', // 부모 필드 (Field in the parent)
-						connectToField: 'parentId', // 자식의 부모 참조 필드 (Field in the child)
+						from: 'comments',
+						startWith: '$_id',
+						connectFromField: '_id',
+						connectToField: 'parentId',
 						maxDepth: 10,
 						as: 'replies',
 					},
 				},
 				{
 					$facet: {
-						list: [{ $skip: (page - 1) * limit }, { $limit: limit }, lookupMember, { $unwind: '$memberData' }],
+						list: [
+							{ $skip: (page - 1) * limit },
+							{ $limit: limit },
+							// 1. 최상위 댓글 작성자 정보 가져오기 및 Unwind
+							// 1. Fetch top-level comment author info and Unwind
+							lookupMember,
+							{ $unwind: '$memberData' },
+
+							// 2. 답글(replies) 배열 내의 각 memberId에 대해 작성자 정보 Join
+							// 2. Join author info for each memberId within the replies array
+							{
+								$lookup: {
+									from: 'members',
+									localField: 'replies.memberId',
+									foreignField: '_id',
+									as: 'replyMembers',
+								},
+							},
+
+							// 3. replies 배열을 재구성하여 memberData를 객체로 포함 ($unwind 효과)
+							// 3. Reconstruct replies array to include memberData as an object (Unwind effect)
+							{
+								$addFields: {
+									replies: {
+										$map: {
+											input: '$replies',
+											as: 'reply',
+											in: {
+												$mergeObjects: [
+													'$$reply',
+													{
+														memberData: {
+															$arrayElemAt: [
+																{
+																	$filter: {
+																		input: '$replyMembers',
+																		as: 'm',
+																		cond: { $eq: ['$$m._id', '$$reply.memberId'] },
+																	},
+																},
+																0,
+															],
+														},
+													},
+												],
+											},
+										},
+									},
+								},
+							},
+							// 4. 불필요한 임시 필드 제거
+							// 4. Remove unnecessary temporary fields
+							{ $project: { replyMembers: 0 } },
+						],
 						metaCounter: [{ $count: 'total' }],
 					},
 				},

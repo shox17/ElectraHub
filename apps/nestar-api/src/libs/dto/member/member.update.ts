@@ -1,6 +1,6 @@
 import { Field, InputType } from '@nestjs/graphql';
 import { IsBoolean, IsEnum, IsMongoId, IsNotEmpty, IsOptional, IsString, Length, Matches, Min } from 'class-validator';
-import { Types } from 'mongoose';
+import mongoose, { Types } from 'mongoose';
 
 import { MemberStatus, MemberType } from '../../enums/member.enum';
 import { StoreCity } from '../../enums/product.enum';
@@ -12,6 +12,9 @@ import { StoreCity } from '../../enums/product.enum';
 @InputType()
 export class UpdateMyProfileInput {
 	/* ===== BASIC PROFILE ===== */
+	@IsNotEmpty()
+	@Field(() => String)
+	_id: mongoose.ObjectId;
 
 	@IsOptional()
 	@Length(3, 100)
@@ -64,6 +67,10 @@ export class UpdateMyProfileInput {
 
 @InputType()
 export class ShopProfileUpdateInput {
+	@IsNotEmpty()
+	@Field(() => String)
+	_id: mongoose.ObjectId; 
+	
 	@IsOptional()
 	@Length(2, 50)
 	@Field(() => String, { nullable: true })
