@@ -261,7 +261,7 @@ export class ProductsInquiry {
 
 /* =========================================================
    SHOP PRODUCTS INQUIRY (AGENT)
-   - shop views their own items by status (DRAFT/PENDING/ACTIVE/etc.)
+   - shop views their own items by status (PENDING/ACTIVE/etc.)
 ========================================================= */
 
 @InputType()

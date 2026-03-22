@@ -13,7 +13,6 @@ registerEnumType(ProductCategory, {
 });
 
 export enum ProductStatus {
-	DRAFT = 'DRAFT', // shop saved but not submitted
 	PENDING = 'PENDING', // waiting admin approval
 	ACTIVE = 'ACTIVE', // visible in marketplace
 	OUT_OF_STOCK = 'OUT_OF_STOCK',
