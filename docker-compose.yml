@@ -1,0 +1,59 @@
+services:
+
+  electrahub-api:
+    container_name: electrahub-api
+    restart: always
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    ports:
+      - 4000:3005
+    environment:
+      - NODE_ENV=${NODE_ENV:-production}
+      - MONGO_PROD=${MONGO_PROD}
+      - MONGO_DEV=${MONGO_DEV}
+      - SECRET_TOKEN=${SECRET_TOKEN}
+      - PORT_API=3005
+    env_file:
+      - .env
+    # volumes:
+    #   - ./uploads:/app/uploads
+    networks:
+      - monorepo-network
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://localhost:3005', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})\""]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  electrahub-batch:
+    container_name: electrahub-batch
+    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: Dockerfile.batch
+    ports:
+      - 4002:3006
+    environment:
+      - NODE_ENV=${NODE_ENV:-production}
+      - MONGO_PROD=${MONGO_PROD}
+      - MONGO_DEV=${MONGO_DEV}
+      - PORT_BATCH=3006
+    env_file:
+      - .env
+    networks:
+      - monorepo-network
+    depends_on:
+      electrahub-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://localhost:3006', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})\""]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+networks:
+  monorepo-network:
+    driver: bridge
