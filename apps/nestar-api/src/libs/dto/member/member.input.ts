@@ -33,7 +33,7 @@ export class ShopProfileInput {
 	shopCity?: StoreCity;
 
 	@IsOptional()
-	@Length(5, 120)
+	@Length(5, 200)
 	@Field(() => String, { nullable: true })
 	shopAddress?: string;
 
@@ -56,12 +56,12 @@ export class ShopProfileInput {
 @InputType()
 export class MemberInput {
 	@IsNotEmpty()
-	@Length(3, 12)
+	@Length(3, 20)
 	@Field(() => String)
 	memberNick: string;
 
 	@IsNotEmpty()
-	@Length(5, 12)
+	@Length(5, 20)
 	@Field(() => String)
 	memberPassword: string;
 
@@ -88,12 +88,12 @@ export class MemberInput {
 @InputType()
 export class LoginInput {
 	@IsNotEmpty()
-	@Length(3, 12)
+	@Length(3, 20)
 	@Field(() => String)
 	memberNick: string;
 
 	@IsNotEmpty()
-	@Length(5, 12)
+	@Length(5, 20)
 	@Field(() => String)
 	memberPassword: string;
 }

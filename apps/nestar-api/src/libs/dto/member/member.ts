@@ -27,17 +27,17 @@ export class ShopProfile {
 	@Field(() => Boolean)
 	deliveryAvailable: boolean;
 
-	@Field(() => Boolean)
-	isVerified: boolean;
+	@Field(() => Boolean, { nullable: true })
+    isVerified?: boolean;
 
 	@Field(() => Date, { nullable: true })
 	verifiedAt?: Date;
 
-	@Field(() => Number)
-	ratingAvg: number;
+	@Field(() => Number, { nullable: true })
+	ratingAvg?: number;
 
-	@Field(() => Int)
-	totalReviews: number;
+	@Field(() => Int, { nullable: true })
+	totalReviews?: number;
 }
 
 @ObjectType()
